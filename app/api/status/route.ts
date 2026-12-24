@@ -13,7 +13,7 @@ export async function GET() {
     checkDomain("google.com"), checkDomain("cash.app"), checkDomain("google.in"), checkDomain("zqxvkjwpfresh7731.com"),
     checkPlay("WhatsApp", "in"), checkAppStore("WhatsApp", "in"),
     findFresh(["cham", "bij", "volt", "glo", "mood", "zap", "chehr", "tik", "jhil", "rang"], 5, ["com", "app", "in"], "in", 11),
-    checkHandles("telegram"), checkHandles("zqxv7731kjwp"),
+    checkHandles("google"), checkHandles("zqxv7731kjwp"),
   ]);
   const checks = {
     com_registry: com.status === "taken" && com.via === "registry",
