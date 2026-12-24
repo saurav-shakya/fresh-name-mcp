@@ -1,2 +1,42 @@
-# fresh-name-mcp
-Invents app names and checks if they are really free. MCP server for Claude, ChatGPT and Cursor.
+# Fresh Name MCP
+
+AI models suggest names they have already seen, so many are taken. This MCP server invents new words in code, then checks them live. It works with Claude, ChatGPT, Cursor and any client that supports remote MCP servers. No account or API key is needed.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `find_fresh_names` | Invents names, drops taken domains, checks both app stores, ranks by risk |
+| `check_name` | Full check of one name, with trademark search links |
+| `check_domains` | Up to 20 names across several extensions |
+| `compare_names` | Scores how alike names look and sound, including Hindi-English spellings |
+| `generate_names` | Raw ideas, unchecked |
+
+There is also a `name_my_app` prompt. The AI picks short sound chunks that fit the product (chamak gives `cham`) and the server does the rest.
+
+## Where the data comes from
+
+- **Domains:** official registry lookups (RDAP), with DNS as a backup. A failed lookup is reported as `unknown`, never as free.
+- **Google Play:** the public search page. Google has no official search API, so this can break when the page changes. It then reports "not checked".
+- **App Store:** Apple's public search API.
+- **Trademarks:** not checked. The tools return links to the IP India, USPTO and WIPO searches.
+
+This is a first screen, not legal clearance.
+
+## Run it
+
+Needs Node 22 or newer.
+
+```bash
+npm install
+npm test
+npm run dev
+```
+
+The MCP endpoint is `http://localhost:3000/mcp`. It deploys to Vercel with no settings or environment variables.
+
+Rate limits and the cache live in memory, per server instance. Add a shared store such as Redis before heavy use.
+
+## License
+
+MIT
