@@ -49,6 +49,8 @@ The MCP endpoint is `http://localhost:3000/mcp`. It deploys to Vercel with no re
 
 It never stores the names people check or their IP addresses. Addresses only feed a one-way count (HyperLogLog). AI apps such as Claude call from their own servers, so caller and country figures for them are rough.
 
+The website also uses Vercel Web Analytics for page visits. Turn it on in the project's Analytics tab.
+
 ## Limits
 
 Rate limits and the cache live in memory, per server instance. Move them to Redis before heavy use.
