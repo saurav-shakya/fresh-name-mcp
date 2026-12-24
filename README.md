@@ -35,11 +35,23 @@ npm test
 npm run dev
 ```
 
-The MCP endpoint is `http://localhost:3000/mcp`. It deploys to Vercel with no settings or environment variables.
+The MCP endpoint is `http://localhost:3000/mcp`. It deploys to Vercel with no required settings.
 
 `GET /api/status` tests every live source with fixed inputs and shows which one broke.
 
-Rate limits and the cache live in memory, per server instance. Add a shared store such as Redis before heavy use.
+## Usage panel
+
+`/admin` shows requests, estimated callers, tools, AI apps, countries, errors and speed. It is off until you set it up:
+
+1. In the Vercel project, open Storage, add Upstash for Redis and connect it. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+2. Add an environment variable `ADMIN_PASSWORD` with 12 characters or more.
+3. Redeploy.
+
+It never stores the names people check or their IP addresses. Addresses only feed a one-way count (HyperLogLog). AI apps such as Claude call from their own servers, so caller and country figures for them are rough.
+
+## Limits
+
+Rate limits and the cache live in memory, per server instance. Move them to Redis before heavy use.
 
 ## License
 

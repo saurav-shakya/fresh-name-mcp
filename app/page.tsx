@@ -25,7 +25,7 @@ export default async function Page() {
       </section>
       <section>
         <h2>What it can’t tell you</h2>
-        <p>It does not search trademark registers. You get direct links to the India, US and WIPO searches, and a lawyer should confirm the final name. Instagram, X, TikTok and LinkedIn block automatic checks, so you open those links yourself. Names you check go to the domain registries, app stores and social sites to run the search, and stay in memory for a few hours at most. There is no database.</p>
+        <p>It does not search trademark registers. You get direct links to the India, US and WIPO searches, and a lawyer should confirm the final name. Instagram, X, TikTok and LinkedIn block automatic checks, so you open those links yourself. Names you check go to the domain registries, app stores and social sites to run the search, and stay in memory for a few hours at most. They are never saved. We do count requests, by tool, AI app and country.</p>
       </section>
       <footer><a href="https://github.com/saurav-shakya/fresh-name-mcp">Source on GitHub</a></footer>
     </main>

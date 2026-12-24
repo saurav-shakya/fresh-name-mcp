@@ -1,9 +1,9 @@
 {
   "name": "fresh-name-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Invents app names and checks if they are really free. MCP server.",
   "scripts": {
-    "test": "node --test test/lib.test.ts",
+    "test": "node --test test/*.test.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start"

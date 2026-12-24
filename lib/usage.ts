@@ -1,0 +1,111 @@
+import { createHmac } from "node:crypto";
+import { redis, redisReady } from "./redis.ts";
+
+export const TOOLS = ["find_fresh_names", "check_name", "check_domains", "check_handles", "compare_names", "generate_names", "website_check"];
+export type Event = { kind: "call" | "connect" | "limited"; tool?: string; client: string; country: string; ok: boolean; ms: number; agent: string };
+export type Recent = Event & { at: number };
+export type Count = { label: string; count: number };
+export type Usage = {
+  days: { day: string; calls: number; people: number }[];
+  calls: number; people: number; connects: number; errors: number; limited: number; averageMs: number | null;
+  tools: Count[]; clients: Count[]; countries: Count[]; hours: number[]; recent: Recent[];
+};
+
+const KEEP_SECONDS = 400 * 24 * 3600;
+const IST = 5.5 * 3600_000;
+export const dayOf = (ms: number) => new Date(ms + IST).toISOString().slice(0, 10);
+const hourOf = (ms: number) => new Date(ms + IST).getUTCHours();
+
+const CLIENTS: [RegExp, string][] = [
+  [/claude[- ]?code/i, "Claude Code"], [/claude|anthropic/i, "Claude"], [/chatgpt|openai/i, "ChatGPT"], [/cursor/i, "Cursor"],
+  [/visual studio code|vscode|copilot/i, "VS Code"], [/windsurf|codeium/i, "Windsurf"], [/gemini|google/i, "Gemini"],
+  [/mcp-remote/i, "mcp-remote"], [/inspector/i, "MCP Inspector"], [/mozilla/i, "Browser"],
+];
+/** Callers can send any text, so only known apps become a label. */
+export const clientLabel = (text: string) => CLIENTS.find(([re]) => re.test(text))?.[1] ?? "Other";
+
+type Rpc = { method?: string; params?: { name?: unknown; clientInfo?: { name?: unknown }; _meta?: Record<string, unknown> } };
+
+/** Reads what kind of MCP message this is. Never reads the names being checked. */
+export function readRpc(body: unknown): { kind: "call" | "connect"; tool?: string; client: string } | null {
+  const msg = (Array.isArray(body) ? body[0] : body) as Rpc | null;
+  if (!msg || typeof msg !== "object") return null;
+  const meta = Object.entries(msg.params?._meta ?? {}).find(([k]) => /clientInfo$/i.test(k))?.[1] as { name?: unknown } | undefined;
+  const client = String(msg.params?.clientInfo?.name ?? meta?.name ?? "").slice(0, 60);
+  if (msg.method === "initialize" || msg.method === "server/discover") return { kind: "connect", client };
+  if (msg.method === "tools/call") {
+    const tool = String(msg.params?.name ?? "");
+    return { kind: "call", tool: TOOLS.includes(tool) ? tool : "unknown", client };
+  }
+  return null;
+}
+
+export function describe(req: Request, clientName = ""): Pick<Event, "client" | "country" | "agent"> {
+  const agent = (req.headers.get("user-agent") ?? "").replace(/[^\x20-\x7e]/g, "").slice(0, 80);
+  const country = req.headers.get("x-vercel-ip-country") ?? "";
+  const named = clientLabel(clientName);
+  return { client: named !== "Other" ? named : clientLabel(agent), country: /^[A-Z]{2}$/.test(country) ? country : "??", agent };
+}
+
+// One script call per event, so it costs one Redis command.
+const SAVE = `
+for i = 5, #ARGV do redis.call('HINCRBY', KEYS[1], ARGV[i], 1) end
+redis.call('HINCRBY', KEYS[1], 'ms', ARGV[4])
+redis.call('PFADD', KEYS[2], ARGV[2])
+redis.call('LPUSH', KEYS[3], ARGV[3])
+redis.call('LTRIM', KEYS[3], 0, 99)
+redis.call('EXPIRE', KEYS[1], ARGV[1])
+redis.call('EXPIRE', KEYS[2], ARGV[1])
+redis.call('EXPIRE', KEYS[3], 2592000)
+return 1`;
+
+/** Saves one event. The address only feeds a one-way estimate of how many callers there were. */
+export async function record(event: Event, ip: string, now = Date.now()): Promise<void> {
+  if (!redisReady()) return;
+  const day = dayOf(now);
+  const secret = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN ?? "";
+  const caller = createHmac("sha256", secret).update(`${ip}|${event.client}`).digest("hex").slice(0, 24);
+  const fields = [`kind:${event.kind}`, `client:${event.client}`, `country:${event.country}`];
+  if (event.kind === "call") {
+    fields.push(`tool:${event.tool}`, `hour:${hourOf(now)}`);
+    if (!event.ok) fields.push("errors");
+  }
+  const recent: Recent = { ...event, at: now };
+  try {
+    await redis([["EVAL", SAVE, 3, `use:day:${day}`, `use:people:${day}`, "use:recent", KEEP_SECONDS, caller, JSON.stringify(recent), event.kind === "call" ? Math.round(event.ms) : 0, ...fields]]);
+  } catch (e) {
+    console.error("usage not saved:", e instanceof Error ? e.message : e);
+  }
+}
+
+export async function readUsage(range: number, now = Date.now()): Promise<Usage> {
+  const days = Array.from({ length: range }, (_, i) => dayOf(now - (range - 1 - i) * 86400_000));
+  const out = await redis<unknown>([
+    ...days.map((d) => ["HGETALL", `use:day:${d}`]),
+    ...days.map((d) => ["PFCOUNT", `use:people:${d}`]),
+    ["PFCOUNT", ...days.map((d) => `use:people:${d}`)],
+    ["LRANGE", "use:recent", 0, 39],
+  ]);
+  const total = new Map<string, number>();
+  const perDay = days.map((day, i) => {
+    const flat = (out[i] as string[] | null) ?? [];
+    let calls = 0;
+    for (let j = 0; j < flat.length; j += 2) {
+      const n = Number(flat[j + 1]);
+      total.set(flat[j], (total.get(flat[j]) ?? 0) + n);
+      if (flat[j] === "kind:call") calls = n;
+    }
+    return { day, calls, people: Number(out[range + i] ?? 0) };
+  });
+  const group = (prefix: string): Count[] =>
+    [...total].filter(([k]) => k.startsWith(prefix)).map(([k, count]) => ({ label: k.slice(prefix.length), count })).sort((a, b) => b.count - a.count);
+  const get = (k: string) => total.get(k) ?? 0;
+  const calls = get("kind:call");
+  return {
+    days: perDay, calls, people: Number(out[range * 2] ?? 0), connects: get("kind:connect"), errors: get("errors"), limited: get("kind:limited"),
+    averageMs: calls ? Math.round(get("ms") / calls) : null,
+    tools: group("tool:"), clients: group("client:"), countries: group("country:"),
+    hours: Array.from({ length: 24 }, (_, h) => get(`hour:${h}`)),
+    recent: ((out[range * 2 + 1] as string[] | null) ?? []).flatMap((s) => { try { return [JSON.parse(s) as Recent]; } catch { return []; } }),
+  };
+}

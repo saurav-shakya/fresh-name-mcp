@@ -1,4 +1,5 @@
 import { createMcpHandler } from "mcp-handler";
+import { after } from "next/server";
 import { z } from "zod";
 import { checkDomains } from "../../lib/domains.ts";
 import { generateNames } from "../../lib/generate.ts";
@@ -6,6 +7,7 @@ import { clientIp, overLimit } from "../../lib/net.ts";
 import { DISCLAIMER, checkName, findFresh } from "../../lib/report.ts";
 import { checkManyHandles } from "../../lib/social.ts";
 import { similarity } from "../../lib/similar.ts";
+import { describe, readRpc, record } from "../../lib/usage.ts";
 
 export const maxDuration = 60;
 
@@ -68,13 +70,28 @@ const handler = createMcpHandler((server) => {
     messages: [{ role: "user" as const, content: { type: "text" as const, text: `Find a fresh name for this product: ${what_it_does}. Vibe: ${vibe ?? "your choice"}. Clip 12-18 sound chunks from related words, call find_fresh_names, then show the best names in a table with where each comes from, domains, store matches, risk and what was not checked. Recommend one and give the trademark search links.` } }],
   }));
 }, {
-  serverInfo: { name: "fresh-name-mcp", version: "0.2.0" },
+  serverInfo: { name: "fresh-name-mcp", version: "0.3.0" },
   instructions: "Do not suggest names from memory: they are often taken. Use find_fresh_names, or check_name for a name the user already has. Always tell the user what was not checked, and that trademarks need a manual search.",
 });
 
-async function limited(req: Request) {
+async function tracked(req: Request) {
+  const started = Date.now();
+  const ip = clientIp(req);
   // AI apps call from shared addresses, so this stays generous.
-  if (overLimit(`mcp:${clientIp(req)}`, 240)) return new Response("Too many requests. Try again in a minute.", { status: 429, headers: { "retry-after": "60" } });
-  return handler(req);
+  if (overLimit(`mcp:${ip}`, 240)) {
+    after(() => record({ kind: "limited", ...describe(req), ok: false, ms: 0 }, ip));
+    return new Response("Too many requests. Try again in a minute.", { status: 429, headers: { "retry-after": "60" } });
+  }
+  const seen = req.method === "POST" ? readRpc(await req.clone().json().catch(() => null)) : null;
+  const res = await handler(req);
+  if (seen) {
+    const copy = res.clone();
+    after(async () => {
+      const text = await copy.text().catch(() => "");
+      const ok = res.ok && !/"isError":true|"error":\{"code"/.test(text);
+      await record({ kind: seen.kind, tool: seen.tool, ...describe(req, seen.client), ok, ms: Date.now() - started }, ip);
+    });
+  }
+  return res;
 }
-export { limited as GET, limited as POST, limited as DELETE };
+export { tracked as GET, tracked as POST, tracked as DELETE };
