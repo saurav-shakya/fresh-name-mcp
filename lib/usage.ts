@@ -7,7 +7,7 @@ export type Recent = Event & { at: number };
 export type Count = { label: string; count: number };
 export type Usage = {
   days: { day: string; calls: number; people: number }[];
-  calls: number; people: number; connects: number; errors: number; limited: number; averageMs: number | null;
+  before: number; calls: number; people: number; connects: number; errors: number; limited: number; averageMs: number | null;
   tools: Count[]; clients: Count[]; countries: Count[]; hours: number[]; recent: Recent[];
 };
 
@@ -80,11 +80,13 @@ export async function record(event: Event, ip: string, now = Date.now()): Promis
 
 export async function readUsage(range: number, now = Date.now()): Promise<Usage> {
   const days = Array.from({ length: range }, (_, i) => dayOf(now - (range - 1 - i) * 86400_000));
+  const earlier = Array.from({ length: range }, (_, i) => dayOf(now - (range + i) * 86400_000));
   const out = await redis<unknown>([
     ...days.map((d) => ["HGETALL", `use:day:${d}`]),
     ...days.map((d) => ["PFCOUNT", `use:people:${d}`]),
     ["PFCOUNT", ...days.map((d) => `use:people:${d}`)],
     ["LRANGE", "use:recent", 0, 39],
+    ...earlier.map((d) => ["HGET", `use:day:${d}`, "kind:call"]),
   ]);
   const total = new Map<string, number>();
   const perDay = days.map((day, i) => {
@@ -102,6 +104,7 @@ export async function readUsage(range: number, now = Date.now()): Promise<Usage>
   const get = (k: string) => total.get(k) ?? 0;
   const calls = get("kind:call");
   return {
+    before: out.slice(range * 2 + 2).reduce<number>((sum, n) => sum + Number(n ?? 0), 0),
     days: perDay, calls, people: Number(out[range * 2] ?? 0), connects: get("kind:connect"), errors: get("errors"), limited: get("kind:limited"),
     averageMs: calls ? Math.round(get("ms") / calls) : null,
     tools: group("tool:"), clients: group("client:"), countries: group("country:"),

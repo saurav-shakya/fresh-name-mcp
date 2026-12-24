@@ -12,6 +12,8 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@fontsource-variable/baloo-2": "^5.3.1",
+    "@fontsource/mukta": "^5.3.1",
     "@modelcontextprotocol/server": "^2.6.0",
     "@vercel/analytics": "^2.0.1",
     "mcp-handler": "^2.6.0",
