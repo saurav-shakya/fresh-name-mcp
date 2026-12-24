@@ -37,8 +37,8 @@ export function isSayable(w: string, maxLength = 8): boolean {
 
 function quality(w: string): number {
   let score = 0;
-  if (w.length <= 7) score += 1;
-  if (w.length <= 6) score += 1;
+  // Nearly every 5-letter .com is gone, so 6 and 7 letters come first.
+  if (w.length === 6 || w.length === 7) score += 1;
   if (vowel(w[w.length - 1])) score += 1;
   score -= (w.match(/[^aeiou]{2}/g) ?? []).length * 0.5;
   return score;

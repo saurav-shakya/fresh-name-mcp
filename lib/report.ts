@@ -41,13 +41,21 @@ export async function checkName(name: string, tlds: string[], country: string): 
 const ORDER: Record<Risk, number> = { low: 0, unknown: 1, medium: 2, high: 3 };
 
 export async function findFresh(chunks: string[], limit: number, tlds: string[], country: string, seed?: number, maxLength = 8) {
-  const ideas = generateNames(cleanChunks(chunks), 40, seed, maxLength);
-  const first = tlds[0];
-  const status = await checkDomains(ideas, [first]);
-  const free = ideas.filter((_, i) => status[i].status === "likely_free").slice(0, Math.min(limit + 4, 14));
-  const reports = await mapLimit(free, 4, (n) => checkName(n, tlds, country));
+  const ideas = generateNames(cleanChunks(chunks), 160, seed, maxLength);
+  const want = Math.min(limit + 4, 14);
+  const status: DomainResult[] = [];
+  const free: string[] = [];
+  // Most short .com names are taken, so check in batches until enough are free.
+  for (let i = 0; i < ideas.length && free.length < want; i += 40) {
+    const batch = ideas.slice(i, i + 40);
+    const results = await checkDomains(batch, [tlds[0]]);
+    status.push(...results);
+    free.push(...batch.filter((_, j) => results[j].status === "likely_free"));
+    if (results.every((r) => r.status === "unknown")) break;
+  }
+  const reports = await mapLimit(free.slice(0, want), 4, (n) => checkName(n, tlds, country));
   return {
-    generated: ideas.length,
+    checked: status.length,
     taken: status.filter((s) => s.status === "taken").length,
     domain_unknown: status.filter((s) => s.status === "unknown").length,
     names: reports.sort((a, b) => ORDER[a.risk] - ORDER[b.risk]).filter((r) => r.risk !== "high").slice(0, limit)
