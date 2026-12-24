@@ -35,6 +35,8 @@ npm run dev
 
 The MCP endpoint is `http://localhost:3000/mcp`. It deploys to Vercel with no settings or environment variables.
 
+`GET /api/status` tests every live source with fixed inputs and shows which one broke.
+
 Rate limits and the cache live in memory, per server instance. Add a shared store such as Redis before heavy use.
 
 ## License
