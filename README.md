@@ -21,7 +21,8 @@ There is also a `name_my_app` prompt. The AI picks short sound chunks that fit t
 - **Google Play:** the public search page. Google has no official search API, so this can break when the page changes. It then reports "not checked".
 - **App Store:** Apple's public search API.
 - **Social handles:** public profile pages. Instagram, X, TikTok and LinkedIn block automated checks, so you get links to open yourself.
-- **Trademarks:** not checked. The tools return links to the IP India, USPTO and WIPO searches.
+- **Trademarks:** not checked, because the registers block automated lookups or need a key. The tools return links to the IP India, USPTO and WIPO searches.
+- **Web follow-up:** `find_fresh_names` and `check_name` also return ready-made web searches for trademarks, Instagram and X. AI apps with web search can run them. Finding nothing there does not mean a name is free.
 
 This is a first screen, not legal clearance.
 

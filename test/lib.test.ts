@@ -4,6 +4,7 @@ import { generateNames, isAwkward, isSayable } from "../lib/generate.ts";
 import { similarity, titleSimilarity } from "../lib/similar.ts";
 import { checkDomain } from "../lib/domains.ts";
 import { parsePlay } from "../lib/stores.ts";
+import { webFollowUp } from "../lib/followup.ts";
 import { checkHandles } from "../lib/social.ts";
 import { checkName, findFresh, judge } from "../lib/report.ts";
 
@@ -88,4 +89,12 @@ test("findFresh returns only free, low-risk-first names", async () => {
   const out = await findFresh(CHUNKS, 5, ["com", "app"], "in", 3);
   assert.equal(out.names.length, 5);
   for (const n of out.names) assert.equal(n.domains[0].status, "likely_free");
+});
+
+test("web follow-up covers the top three names and never promises they are free", () => {
+  const f = webFollowUp(["Humswar", "B", "C", "D"], "in");
+  assert.deepEqual(f.searches.map((s) => s.name), ["Humswar", "B", "C"]);
+  assert.ok(f.searches[0].queries[0].includes("trademark India"));
+  assert.match(f.how_to_report, /does not mean the name is free/);
+  assert.deepEqual(webFollowUp([], "us").searches, []);
 });

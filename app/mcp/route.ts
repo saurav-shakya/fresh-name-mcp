@@ -2,6 +2,7 @@ import { createMcpHandler } from "mcp-handler";
 import { after } from "next/server";
 import { z } from "zod";
 import { checkDomains } from "../../lib/domains.ts";
+import { webFollowUp } from "../../lib/followup.ts";
 import { generateNames } from "../../lib/generate.ts";
 import { clientIp, overLimit } from "../../lib/net.ts";
 import { DISCLAIMER, checkName, findFresh } from "../../lib/report.ts";
@@ -22,17 +23,20 @@ const reply = (data: unknown) => ({ content: [{ type: "text" as const, text: JSO
 const handler = createMcpHandler((server) => {
   server.registerTool("find_fresh_names", {
     title: "Find fresh names",
-    description: "Start here when someone needs a new name for an app, startup or product. Invents words, drops those whose first domain extension is taken, checks Google Play and the App Store for names that look or sound alike, and returns the safest ones with a risk level and what was not checked.",
+    description: "Start here when someone needs a new name for an app, startup or product. Invents words, drops those whose first domain extension is taken, checks Google Play and the App Store for names that look or sound alike, and returns the safest ones with a risk level and what was not checked. The result lists web searches to run on your top names before recommending one.",
     inputSchema: z.object({ chunks, tlds, country, limit: z.number().int().min(1).max(10).default(8), max_length: z.number().int().min(5).max(12).default(8), seed: z.number().int().optional().describe("Change it to get a different batch.") }),
     annotations: readOnly,
-  }, async (a) => reply({ ...(await findFresh(a.chunks, a.limit, a.tlds, a.country, a.seed, a.max_length)), note: DISCLAIMER }));
+  }, async (a) => {
+    const found = await findFresh(a.chunks, a.limit, a.tlds, a.country, a.seed, a.max_length);
+    return reply({ ...found, note: DISCLAIMER, web_follow_up: webFollowUp(found.names.map((n) => n.name), a.country) });
+  });
 
   server.registerTool("check_name", {
     title: "Check one name",
-    description: "Full check of one name the user already has: domains, Google Play, App Store, social handles, look-alike and sound-alike apps, a risk level, and direct links to the India, US and WIPO trademark searches.",
+    description: "Full check of one name the user already has: domains, Google Play, App Store, social handles, look-alike and sound-alike apps, a risk level, and direct links to the India, US and WIPO trademark searches. The result lists web searches to run for trademarks, Instagram and X, which this server cannot check.",
     inputSchema: z.object({ name: label, tlds, country }),
     annotations: readOnly,
-  }, async (a) => reply({ ...(await checkName(a.name, a.tlds, a.country, true)), note: DISCLAIMER }));
+  }, async (a) => reply({ ...(await checkName(a.name, a.tlds, a.country, true)), note: DISCLAIMER, web_follow_up: webFollowUp([a.name], a.country) }));
 
   server.registerTool("check_domains", {
     title: "Check domains",
@@ -67,11 +71,11 @@ const handler = createMcpHandler((server) => {
     description: "Find fresh, checked names for an app or startup.",
     argsSchema: z.object({ what_it_does: z.string(), vibe: z.string().optional() }),
   }, ({ what_it_does, vibe }) => ({
-    messages: [{ role: "user" as const, content: { type: "text" as const, text: `Find a fresh name for this product: ${what_it_does}. Vibe: ${vibe ?? "your choice"}. Clip 12-18 sound chunks from related words, call find_fresh_names, then show the best names in a table with where each comes from, domains, store matches, risk and what was not checked. Recommend one and give the trademark search links.` } }],
+    messages: [{ role: "user" as const, content: { type: "text" as const, text: `Find a fresh name for this product: ${what_it_does}. Vibe: ${vibe ?? "your choice"}. Clip 12-18 sound chunks from related words, call find_fresh_names, then show the best names in a table with where each comes from, domains, store matches, risk and what was not checked. Run the web_follow_up searches on your top names first, then recommend one and give the trademark search links.` } }],
   }));
 }, {
-  serverInfo: { name: "fresh-name-mcp", version: "0.3.0" },
-  instructions: "Do not suggest names from memory: they are often taken. Use find_fresh_names, or check_name for a name the user already has. Always tell the user what was not checked, and that trademarks need a manual search.",
+  serverInfo: { name: "fresh-name-mcp", version: "0.4.0" },
+  instructions: "Do not suggest names from memory: they are often taken. Use find_fresh_names, or check_name for a name the user already has. Both return web_follow_up: if you have web search, run those searches on your top names before recommending one, and report them as web findings, not as a trademark check. Always tell the user what was not checked, and that trademarks need a manual search.",
 });
 
 async function tracked(req: Request) {
