@@ -45,11 +45,18 @@ export async function checkDomain(domain: string): Promise<DomainResult> {
     const tld = domain.slice(domain.indexOf(".") + 1);
     const base = (await rdapServers())[tld];
     if (base) {
-      try {
-        const res = await get(`${base}domain/${domain}`, { accept: "application/rdap+json" });
-        if (res.status === 200) return { domain, status: "taken" as const, via: "registry" };
-        if (res.status === 404) return { domain, status: "likely_free" as const, via: "registry" };
-      } catch { /* fall through to DNS */ }
+      // Registries answer 429 to bursts, so wait and try again before giving up.
+      for (const wait of [0, 1200, 2500]) {
+        if (wait) await new Promise((r) => setTimeout(r, wait + Math.random() * 600));
+        try {
+          const res = await get(`${base}domain/${domain}`, { accept: "application/rdap+json" });
+          if (res.status === 200) return { domain, status: "taken" as const, via: "registry" };
+          if (res.status === 404) return { domain, status: "likely_free" as const, via: "registry" };
+          if (res.status !== 429 && res.status < 500) break;
+        } catch {
+          break;
+        }
+      }
     }
     return (await hasNameServers(domain))
       ? { domain, status: "taken" as const, via: "dns" }

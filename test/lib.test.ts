@@ -51,6 +51,14 @@ test("play parser decodes titles", () => {
   assert.deepEqual(parsePlay(play("Tom &amp; Co")), [{ title: "Tom & Co", url: "https://play.google.com/store/apps/details?id=com.a.b" }]);
 });
 
+test("an empty Play Store search counts as checked", async () => {
+  const mock = globalThis.fetch;
+  globalThis.fetch = (async (u: string) => (String(u).includes("play.google") ? new Response("<div>No results for <b>Qwibo</b></div>") : mock(u))) as typeof fetch;
+  const r = await checkName("Qwibo", ["com"], "in");
+  assert.equal(r.stores[0].checked, true);
+  assert.equal(r.risk, "low");
+});
+
 test("report flags same-name apps and failed checks", async () => {
   title = "Glozo - Battery";
   assert.equal((await checkName("Glozo", ["com"], "in")).risk, "high");

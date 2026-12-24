@@ -30,7 +30,7 @@ export async function checkPlay(name: string, country: string): Promise<StoreRes
       const res = await get(`https://play.google.com/store/search?q=${encodeURIComponent(name)}&c=apps&hl=en&gl=${country}`, { "accept-language": "en", "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36" });
       const html = res.ok ? await res.text() : "";
       const apps = parsePlay(html);
-      const empty = /couldn.{1,8}t find anything/i.test(html);
+      const empty = /No results for /.test(html);
       return { store: "Google Play", checked: apps.length > 0 || empty, matches: rank(name, apps) };
     } catch {
       return { store: "Google Play", checked: false, matches: [] };
