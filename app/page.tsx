@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import Checker from "./checker";
 import Connect from "./connect";
+import Story from "./story";
 import "./home.css";
 
 const REPO = "https://github.com/saurav-shakya/fresh-name-mcp";
@@ -12,16 +13,23 @@ export default async function Page() {
     <main className="home">
       <header className="bar">
         <strong>Fresh Name</strong>
-        <nav aria-label="Main"><a href="#connect">Add to your AI</a><a href={REPO}>GitHub</a></nav>
+        <nav aria-label="Main"><a href="#how">How it works</a><a href="#connect">Add to your AI</a><a href={REPO}>GitHub</a></nav>
       </header>
 
       <h1>Is that name really free?</h1>
-      <p className="lead">Put a name on the plate. We check its domains, app stores and social handles, and look for names that sound the same.</p>
+      <p className="lead">Fresh Name checks whether your app or startup name is already taken. It also helps Claude, ChatGPT and Cursor invent new names that aren’t.</p>
       <Checker />
+
+      <div className="ways">
+        <div><h2>Have a name in mind?</h2><p>Type it on the plate. You see its domains, app store matches, look-alikes and social handles in a few seconds.</p></div>
+        <div><h2>Still need a name?</h2><p>Tell your AI what you’re building. It invents names and checks them with Fresh Name. <a href="#connect">Add it to your AI</a></p></div>
+      </div>
+
+      <Story />
 
       <section className="block" id="connect">
         <h2>Get names from your AI, already checked</h2>
-        <p>AI tends to suggest names that are taken. Add this address to Claude, ChatGPT or Cursor and it will invent new words, then check them before showing you. Free, with no account.</p>
+        <p>Add this address to Claude, ChatGPT or Cursor once. Then ask for a name in plain words, in English, Hindi or Hinglish. Free, with no account.</p>
         <Connect url={url} />
       </section>
 
