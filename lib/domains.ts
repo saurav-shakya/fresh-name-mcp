@@ -46,7 +46,7 @@ export async function checkDomain(domain: string): Promise<DomainResult> {
     const base = (await rdapServers())[tld];
     if (base) {
       // Registries answer 429 to bursts, so wait and try again before giving up.
-      for (const wait of [0, 1200, 2500]) {
+      for (const wait of [0, 1200, 2500, 4500]) {
         if (wait) await new Promise((r) => setTimeout(r, wait + Math.random() * 600));
         try {
           const res = await get(`${base}domain/${domain}`, { accept: "application/rdap+json" });

@@ -2,11 +2,12 @@ import { checkDomains, type DomainResult } from "./domains.ts";
 import { checkAppStore, checkPlay, type StoreResult } from "./stores.ts";
 import { cleanChunks, generateNames, isAwkward } from "./generate.ts";
 import { mapLimit } from "./net.ts";
+import { checkHandles, type HandleReport } from "./social.ts";
 import { normalise } from "./similar.ts";
 
 export type Risk = "high" | "medium" | "low" | "unknown";
 export type Report = {
-  name: string; risk: Risk; reasons: string[]; domains: DomainResult[]; stores: StoreResult[];
+  name: string; risk: Risk; reasons: string[]; domains: DomainResult[]; stores: StoreResult[]; handles?: HandleReport;
   not_checked: string[]; trademark_links: { register: string; url: string; note: string }[];
 };
 
@@ -31,11 +32,12 @@ export function judge(name: string, domains: DomainResult[], stores: StoreResult
   return { risk, reasons };
 }
 
-export async function checkName(name: string, tlds: string[], country: string): Promise<Report> {
-  const [domains, play, apple] = await Promise.all([checkDomains([normalise(name)], tlds), checkPlay(name, country), checkAppStore(name, country)]);
+export async function checkName(name: string, tlds: string[], country: string, withHandles = false): Promise<Report> {
+  const [domains, play, apple, handles] = await Promise.all([checkDomains([normalise(name)], tlds), checkPlay(name, country), checkAppStore(name, country), withHandles ? checkHandles(name) : undefined]);
   const stores = [play, apple];
-  const not_checked = ["Trademark registers", ...stores.filter((s) => !s.checked).map((s) => s.store), ...domains.filter((d) => d.status === "unknown").map((d) => d.domain)];
-  return { name, ...judge(name, domains, stores), domains, stores, not_checked, trademark_links: TRADEMARKS };
+  const not_checked = ["Trademark registers", ...stores.filter((s) => !s.checked).map((s) => s.store), ...domains.filter((d) => d.status === "unknown").map((d) => d.domain),
+    ...(handles ? [...handles.results.filter((h) => h.status === "unknown"), ...handles.check_yourself].map((h) => `${h.platform} handle`) : ["Social handles"])];
+  return { name, ...judge(name, domains, stores), domains, stores, handles, not_checked, trademark_links: TRADEMARKS };
 }
 
 const ORDER: Record<Risk, number> = { low: 0, unknown: 1, medium: 2, high: 3 };

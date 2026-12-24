@@ -4,6 +4,7 @@ import { checkDomains } from "../../lib/domains.ts";
 import { generateNames } from "../../lib/generate.ts";
 import { clientIp, overLimit } from "../../lib/net.ts";
 import { DISCLAIMER, checkName, findFresh } from "../../lib/report.ts";
+import { checkManyHandles } from "../../lib/social.ts";
 import { similarity } from "../../lib/similar.ts";
 
 export const maxDuration = 60;
@@ -26,10 +27,10 @@ const handler = createMcpHandler((server) => {
 
   server.registerTool("check_name", {
     title: "Check one name",
-    description: "Full check of one name the user already has: domains, Google Play, App Store, look-alike and sound-alike apps, a risk level, and direct links to the India, US and WIPO trademark searches.",
+    description: "Full check of one name the user already has: domains, Google Play, App Store, social handles, look-alike and sound-alike apps, a risk level, and direct links to the India, US and WIPO trademark searches.",
     inputSchema: z.object({ name: label, tlds, country }),
     annotations: readOnly,
-  }, async (a) => reply({ ...(await checkName(a.name, a.tlds, a.country)), note: DISCLAIMER }));
+  }, async (a) => reply({ ...(await checkName(a.name, a.tlds, a.country, true)), note: DISCLAIMER }));
 
   server.registerTool("check_domains", {
     title: "Check domains",
@@ -37,6 +38,13 @@ const handler = createMcpHandler((server) => {
     inputSchema: z.object({ names: z.array(z.string().toLowerCase().regex(/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/)).min(1).max(20), tlds }),
     annotations: readOnly,
   }, async (a) => reply({ results: await checkDomains(a.names, a.tlds), note: DISCLAIMER }));
+
+  server.registerTool("check_handles", {
+    title: "Check social handles",
+    description: "Checks whether up to 5 names are free as a handle on GitHub, YouTube, Telegram, Bluesky and npm. Instagram, X, TikTok and LinkedIn block automated checks, so it returns links for the user to open. Never report unknown as free. Good to run on the shortlist after find_fresh_names.",
+    inputSchema: z.object({ names: z.array(label).min(1).max(5) }),
+    annotations: readOnly,
+  }, async (a) => reply({ results: await checkManyHandles(a.names), note: "likely_free handles can still be reserved or banned. Confirm by signing up." }));
 
   server.registerTool("generate_names", {
     title: "Generate names only",
@@ -60,7 +68,7 @@ const handler = createMcpHandler((server) => {
     messages: [{ role: "user" as const, content: { type: "text" as const, text: `Find a fresh name for this product: ${what_it_does}. Vibe: ${vibe ?? "your choice"}. Clip 12-18 sound chunks from related words, call find_fresh_names, then show the best names in a table with where each comes from, domains, store matches, risk and what was not checked. Recommend one and give the trademark search links.` } }],
   }));
 }, {
-  serverInfo: { name: "fresh-name-mcp", version: "0.1.0" },
+  serverInfo: { name: "fresh-name-mcp", version: "0.2.0" },
   instructions: "Do not suggest names from memory: they are often taken. Use find_fresh_names, or check_name for a name the user already has. Always tell the user what was not checked, and that trademarks need a manual search.",
 });
 

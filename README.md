@@ -9,6 +9,7 @@ AI models suggest names they have already seen, so many are taken. This MCP serv
 | `find_fresh_names` | Invents names, drops taken domains, checks both app stores, ranks by risk |
 | `check_name` | Full check of one name, with trademark search links |
 | `check_domains` | Up to 20 names across several extensions |
+| `check_handles` | GitHub, YouTube, Telegram, Bluesky and npm handles for up to 5 names |
 | `compare_names` | Scores how alike names look and sound, including Hindi-English spellings |
 | `generate_names` | Raw ideas, unchecked |
 
@@ -16,9 +17,10 @@ There is also a `name_my_app` prompt. The AI picks short sound chunks that fit t
 
 ## Where the data comes from
 
-- **Domains:** official registry lookups (RDAP), with DNS as a backup. A failed lookup is reported as `unknown`, never as free.
+- **Domains:** official registry lookups (RDAP), with DNS as a backup. A failed lookup is reported as `unknown`, never as free. Some extensions, such as .io, .co and .me, publish no registry lookup, so they can show `taken` or `unknown` but never free.
 - **Google Play:** the public search page. Google has no official search API, so this can break when the page changes. It then reports "not checked".
 - **App Store:** Apple's public search API.
+- **Social handles:** public profile pages. Instagram, X, TikTok and LinkedIn block automated checks, so you get links to open yourself.
 - **Trademarks:** not checked. The tools return links to the IP India, USPTO and WIPO searches.
 
 This is a first screen, not legal clearance.

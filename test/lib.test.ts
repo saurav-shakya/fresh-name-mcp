@@ -4,6 +4,7 @@ import { generateNames, isAwkward, isSayable } from "../lib/generate.ts";
 import { similarity, titleSimilarity } from "../lib/similar.ts";
 import { checkDomain } from "../lib/domains.ts";
 import { parsePlay } from "../lib/stores.ts";
+import { checkHandles } from "../lib/social.ts";
 import { checkName, findFresh, judge } from "../lib/report.ts";
 
 const CHUNKS = ["cham", "bij", "volt", "glo", "mood", "zap", "chehr", "tik"];
@@ -57,6 +58,20 @@ test("an empty Play Store search counts as checked", async () => {
   const r = await checkName("Qwibo", ["com"], "in");
   assert.equal(r.stores[0].checked, true);
   assert.equal(r.risk, "low");
+});
+
+test("handles: errors and blocks are unknown, never free", async () => {
+  globalThis.fetch = (async (u: string) => {
+    const url = String(u);
+    if (url.includes("github")) return new Response("", { status: 404 });
+    if (url.includes("youtube")) return new Response("", { status: 429 });
+    if (url.includes("t.me")) return new Response('<div class="tgme_page_title">');
+    if (url.includes("bsky")) return new Response("Unable to resolve handle", { status: 400 });
+    throw new Error("offline");
+  }) as typeof fetch;
+  const { results } = await checkHandles("Zed Qux");
+  assert.deepEqual(Object.fromEntries(results.map((r) => [r.platform, r.status])),
+    { GitHub: "likely_free", YouTube: "unknown", npm: "unknown", Telegram: "taken", Bluesky: "likely_free" });
 });
 
 test("report flags same-name apps and failed checks", async () => {

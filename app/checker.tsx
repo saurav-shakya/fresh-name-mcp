@@ -46,6 +46,8 @@ export default function Checker() {
                 <li key={s.store}><span>{s.store}{s.matches[0] && <a href={s.matches[0].url}>{s.matches[0].title}</a>}</span>
                   <b>{!s.checked ? "Not checked" : s.matches[0] ? `${s.matches[0].similarity}% alike` : "No close match"}</b></li>
               ))}
+              {report.handles?.results.map((h) => <li key={h.platform}><a href={h.url}>{h.platform} @{report.handles?.handle}</a><b className={h.status}>{LABEL[h.status]}</b></li>)}
+              {report.handles?.check_yourself.map((h) => <li key={h.platform}><span>{h.platform} @{report.handles?.handle}</span><a href={h.url}>Look yourself</a></li>)}
               {report.trademark_links.map((t) => <li key={t.url}><span>Trademark: {t.register}</span><a href={t.url}>Search</a></li>)}
             </ul>
           </div>
