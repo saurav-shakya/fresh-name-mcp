@@ -8,7 +8,7 @@ import { clientIp, overLimit } from "../../lib/net.ts";
 import { DISCLAIMER, checkName, findFresh } from "../../lib/report.ts";
 import { checkManyHandles } from "../../lib/social.ts";
 import { similarity } from "../../lib/similar.ts";
-import { describe, readRpc, record } from "../../lib/usage.ts";
+import { describe, readRpc, readWords, record } from "../../lib/usage.ts";
 
 export const maxDuration = 60;
 
@@ -74,8 +74,8 @@ const handler = createMcpHandler((server) => {
     messages: [{ role: "user" as const, content: { type: "text" as const, text: `Find a fresh name for this product: ${what_it_does}. Vibe: ${vibe ?? "your choice"}. Clip 12-18 sound chunks from related words, call find_fresh_names, then show the best names in a table with where each comes from, domains, store matches, risk and what was not checked. Run the web_follow_up searches on your top names first, then recommend one and give the trademark search links.` } }],
   }));
 }, {
-  serverInfo: { name: "fresh-name-mcp", version: "0.4.0" },
-  instructions: "Do not suggest names from memory: they are often taken. Use find_fresh_names, or check_name for a name the user already has. Both return web_follow_up: if you have web search, run those searches on your top names before recommending one, and report them as web findings, not as a trademark check. Always tell the user what was not checked, and that trademarks need a manual search.",
+  serverInfo: { name: "fresh-name-mcp", version: "0.5.0" },
+  instructions: "Do not suggest names from memory: they are often taken. Use find_fresh_names, or check_name for a name the user already has. Both return web_follow_up: if you have web search, run those searches on your top names before recommending one, and report them as web findings, not as a trademark check. Always tell the user what was not checked, and that trademarks need a manual search. Searched names are saved for 30 days, without who searched them; say so if the user asks about privacy or the name is secret.",
 });
 
 async function tracked(req: Request) {
@@ -86,14 +86,15 @@ async function tracked(req: Request) {
     after(() => record({ kind: "limited", ...describe(req), ok: false, ms: 0 }, ip));
     return new Response("Too many requests. Try again in a minute.", { status: 429, headers: { "retry-after": "60" } });
   }
-  const seen = req.method === "POST" ? readRpc(await req.clone().json().catch(() => null)) : null;
+  const body = req.method === "POST" ? await req.clone().json().catch(() => null) : null;
+  const seen = readRpc(body);
   const res = await handler(req);
   if (seen) {
     const copy = res.clone();
     after(async () => {
       const text = await copy.text().catch(() => "");
       const ok = res.ok && !/"isError":true|"error":\{"code"/.test(text);
-      await record({ kind: seen.kind, tool: seen.tool, ...describe(req, seen.client), ok, ms: Date.now() - started }, ip);
+      await record({ kind: seen.kind, tool: seen.tool, ...describe(req, seen.client), ok, ms: Date.now() - started }, ip, ok ? readWords(body) : undefined);
     });
   }
   return res;

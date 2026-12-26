@@ -37,7 +37,7 @@ export default async function Page() {
 
       <footer>
         <details><summary>Privacy and limits</summary>
-          <p>Names you check go to the registries, app stores and social sites. They stay in memory for a few hours at most and are never saved. We count requests by tool, AI app and country, and page visits, without cookies. Trademarks are not checked, so ask a trademark lawyer before you spend on branding.</p>
+          <p>Names you check go to the registries, app stores and social sites. We save the searched words for 30 days to see what people look for, without who searched, from which app or country. We count requests by tool, AI app and country, and page visits, without cookies. Trademarks are not checked, so ask a trademark lawyer before you spend on branding.</p>
         </details>
         <a href={REPO}>Open source, MIT</a>
       </footer>

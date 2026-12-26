@@ -13,6 +13,6 @@ export async function POST(req: Request) {
   const started = Date.now();
   const report = await checkName(name, ["com", "app", "in"], "in", true);
   const ms = Date.now() - started;
-  after(() => record({ kind: "call", tool: "website_check", ...describe(req), ok: true, ms }, clientIp(req)));
+  after(() => record({ kind: "call", tool: "website_check", ...describe(req), ok: true, ms }, clientIp(req), { names: [name.toLowerCase()], sounds: [] }));
   return Response.json({ ...report, note: DISCLAIMER });
 }

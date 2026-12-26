@@ -42,13 +42,13 @@ The MCP endpoint is `http://localhost:3000/mcp`. It deploys to Vercel with no re
 
 ## Usage panel
 
-`/admin` shows requests, estimated callers, tools, AI apps, countries, errors and speed. It is off until you set it up:
+`/admin` shows requests, estimated users, searched names, sound pieces sent by AI apps, tools, AI apps, countries, errors and speed. It is off until you set it up:
 
 1. In the Vercel project, open Storage, add Upstash for Redis and connect it. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 2. Add an environment variable `ADMIN_PASSWORD` with 12 characters or more.
 3. Redeploy.
 
-It never stores the names people check or their IP addresses. Addresses only feed a one-way count (HyperLogLog). AI apps such as Claude call from their own servers, so caller and country figures for them are rough.
+Searched names and sound pieces are saved as a daily count for 30 days, up to 500 of each per day. They are kept apart from the caller, app, country and time. IP addresses are never stored. Addresses only feed a one-way count (HyperLogLog). AI apps such as Claude call from their own servers, so user and country figures for them are rough.
 
 The website also uses Vercel Web Analytics for page visits. Turn it on in the project's Analytics tab.
 

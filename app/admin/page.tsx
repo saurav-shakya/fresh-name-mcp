@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { COOKIE, adminReady, sessionValid } from "../../lib/admin.ts";
 import { redisReady } from "../../lib/redis.ts";
-import { type Count, type Usage, readUsage } from "../../lib/usage.ts";
+import { type Count, type Usage, WORD_DAYS, readUsage } from "../../lib/usage.ts";
 import { login, logout } from "./actions.ts";
 import { Columns } from "./columns.tsx";
 import "./admin.css";
@@ -42,6 +42,21 @@ function Bars({ title, rows, name = (s: string) => s }: { title: string; rows: C
             <li key={r.label}><span>{name(r.label)}</span><b>{num(r.count)}</b><i style={{ width: `${(r.count / top) * 100}%` }} /></li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+function Words({ title, rows, empty }: { title: string; rows: Count[]; empty: string }) {
+  const item = (r: Count) => <li key={r.label}><span>{r.label}</span><b>{num(r.count)}</b></li>;
+  return (
+    <section>
+      <h2>{title}</h2>
+      {rows.length === 0 ? <p className="note">{empty}</p> : (
+        <>
+          <ul className="words">{rows.slice(0, 15).map(item)}</ul>
+          {rows.length > 15 && <details className="help"><summary>Show {num(Math.min(rows.length, 200) - 15)} more</summary><ul className="words">{rows.slice(15, 200).map(item)}</ul></details>}
+        </>
       )}
     </section>
   );
@@ -96,7 +111,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               <p>{change(data.calls, data.before, range)}</p>
             </div>
             <dl>
-              <div><dt>Callers, estimated</dt><dd>{num(data.people)}</dd></div>
+              <div><dt>Users, estimated</dt><dd>{num(data.people)}</dd></div>
               <div><dt>Connections</dt><dd>{num(data.connects)}</dd></div>
               <div><dt>Average time</dt><dd>{data.averageMs === null ? "–" : `${(data.averageMs / 1000).toFixed(1)}s`}</dd></div>
               <div><dt>Failed</dt><dd className={data.errors ? "high" : undefined}>{num(data.errors)}</dd></div>
@@ -106,7 +121,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <div className="sheet">
             {range === 1
               ? <Columns title="Requests by hour, India time" unit="requests" rows={data.hours.map((n, h) => ({ label: `${h}:00`, value: n }))} />
-              : <Columns title="Requests per day" unit="requests" rows={data.days.map((d) => ({ label: shortDay(d.day), value: d.calls, extra: `${num(d.people)} callers` }))} />}
+              : <Columns title="Requests per day" unit="requests" rows={data.days.map((d) => ({ label: shortDay(d.day), value: d.calls, extra: `${num(d.people)} users` }))} />}
           </div>
           <div className="sheet">
             <div className="trio">
@@ -114,9 +129,16 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               <Bars title="AI apps" rows={data.clients} />
               <Bars title="Countries" rows={data.countries} name={place} />
             </div>
-            <details className="help"><summary>Why callers and countries are rough</summary>
-              <p>Claude and ChatGPT call from their own servers. Many of their users can look like one caller, and the country is the server’s. Cursor and the website show the person’s own country. App and country counts include connections.</p>
+            <details className="help"><summary>Why users and countries are rough</summary>
+              <p>Claude and ChatGPT call from their own servers. Many of their users can look like one user, and the country is the server’s. Cursor and the website show the person’s own country. App and country counts include connections.</p>
             </details>
+          </div>
+          <div className="sheet">
+            <div className="duo">
+              <Words title="Searched names" rows={data.names} empty="Nothing yet. New searches show up here." />
+              <Words title="Sounds sent for new names" rows={data.sounds} empty="Nothing yet. These come from AI apps." />
+            </div>
+            <p className="note">{range > WORD_DAYS ? `Last ${WORD_DAYS} days only. ` : ""}Words are deleted after {WORD_DAYS} days and are not linked to a user.</p>
           </div>
           <section className="sheet">
             <h2>Latest activity</h2>
@@ -131,7 +153,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               </ul>
             )}
           </section>
-          <p className="note">The names people check are never saved. For website visitors, open Analytics in Vercel.</p>
+          <p className="note">For website visitors, open Analytics in Vercel.</p>
         </>
       )}
     </main>

@@ -66,6 +66,7 @@ export default function Checker() {
         <button aria-disabled={busy}>{busy ? "Checking" : "Check"}</button>
       </form>
       <div className="try"><span>Try</span>{TRY.map((t) => <button key={t} type="button" onClick={() => { edit(t); check(t); }}>{t}</button>)}</div>
+      <p className="saved">Searched names are saved for 30 days, without who searched.</p>
       <p role="status" className="sr">{busy ? `Checking ${name}` : ""}</p>
       {error && <p className="error" role="alert">{error}</p>}
       {report ? <div ref={result} className="result" tabIndex={-1} role="region" aria-labelledby="verdict"><Panel report={report} tag={RISK[report.risk]} /></div>

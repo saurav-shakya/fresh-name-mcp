@@ -66,3 +66,4 @@
   .ask button { padding: 0 16px; min-width: 88px; }
 }
 @media (prefers-reduced-motion: reduce) { .busy .mark { animation: none; } }
+.saved { margin: 10px 0 0; color: var(--soft); font-size: .9rem; }

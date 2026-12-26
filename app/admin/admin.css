@@ -50,3 +50,8 @@ table { border-collapse: collapse; width: 100%; margin-top: 8px; font-variant-nu
 td { text-align: left; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); }
 summary { cursor: pointer; color: var(--soft); padding: 4px 0; }
 @media (max-width: 720px) { .summary { grid-template-columns: 1fr; } .sheet { padding: 18px; } }
+.duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 28px 36px; margin-bottom: 16px; }
+.words { margin-top: 8px !important; }
+.words li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.words span { min-width: 0; overflow-wrap: anywhere; }
+.words b { font-variant-numeric: tabular-nums; }

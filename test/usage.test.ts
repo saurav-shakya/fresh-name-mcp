@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { newSession, passwordMatches, sessionValid } from "../lib/admin.ts";
-import { clientLabel, dayOf, readRpc } from "../lib/usage.ts";
+import { clientLabel, dayOf, readRpc, readWords } from "../lib/usage.ts";
 
 test("rpc reader keeps the tool and drops everything else", () => {
   const seen = readRpc({ method: "tools/call", params: { name: "check_name", arguments: { name: "SecretName" } } });
@@ -10,6 +10,15 @@ test("rpc reader keeps the tool and drops everything else", () => {
   assert.equal(readRpc({ method: "initialize", params: { clientInfo: { name: "cursor" } } })?.kind, "connect");
   assert.equal(readRpc({ method: "tools/list" }), null);
   assert.equal(readRpc(null), null);
+});
+
+test("searched words are cleaned and only read from known tools", () => {
+  const call = (name: string, args: object) => readWords({ method: "tools/call", params: { name, arguments: args } });
+  assert.deepEqual(call("check_name", { name: " FitPulse " }), { names: ["fitpulse"], sounds: [] });
+  assert.deepEqual(call("check_domains", { names: ["josmov", "josmov", "a@b.com", 7] }).names, ["josmov"]);
+  assert.deepEqual(call("find_fresh_names", { chunks: ["jos", "mov"] }).sounds, ["jos", "mov"]);
+  assert.deepEqual(call("nope", { name: "secret" }).names, []);
+  assert.deepEqual(readWords(null), { names: [], sounds: [] });
 });
 
 test("client labels come from a fixed list", () => {
